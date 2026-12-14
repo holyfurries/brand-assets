@@ -40,45 +40,121 @@
 				outline: 0.125rem solid currentColor;
 				outline-offset: 0.25rem;
 			}
-			.skip { inset-inline-end: 10rem; }
+			.skip { inset-inline-end: auto; inset-inline-start: 1rem; }
+			#audio_status {
+				position: fixed;
+				inset-block-start: 1rem;
+				inset-inline: 1rem;
+				text-align: center;
+				font-size: 0.875rem;
+			}
 		</style>
 	</head>
 	<body>
 		<object data="source.svg?v=4" type="image/svg+xml" aria-label="Holy Furries Studio splash" onload="prepare_splash(this)">Holy Furries Studio</object>
 		<button class="skip" type="button" onclick="finish_splash()">Skip</button>
-		<button type="button" onclick="replay_splash()">Replay splash</button>
+		<button type="button" onclick="replay_splash()">Replay with sound</button>
+		<p id="audio_status" role="status">Press Replay with sound to listen.</p>
 		<script>
-			function replay_splash() {
-				const splash = document.querySelector('object');
-				const replay = splash.cloneNode();
-				replay.data = `source.svg?replay=${Date.now()}`;
-				splash.replaceWith(replay);
+			let intro_buffer;
+			let audio_context;
+			let audio_voice;
+			let playback_request = 0;
+
+			async function replay_splash() {
+				const request = ++playback_request;
+				try {
+					audio_context ??= new AudioContext();
+					await audio_context.resume();
+					if (!intro_buffer) {
+						const response = await fetch("intro.wav");
+						if (!response.ok) {
+							throw new Error(`Intro audio: HTTP ${response.status}`);
+						}
+						intro_buffer = await audio_context.decodeAudioData(
+							await response.arrayBuffer(),
+						);
+					}
+					if (request !== playback_request) {
+						return;
+					}
+					const artwork = document.querySelector("object").contentDocument;
+					if (!artwork) {
+						throw new Error("Animation is still loading. Try again.");
+					}
+					stop_sound();
+					const source = audio_context.createBufferSource();
+					const gain = audio_context.createGain();
+					const voice = { source, gain };
+					source.buffer = intro_buffer;
+					source.connect(gain).connect(audio_context.destination);
+					source.onended = () => {
+						source.disconnect();
+						gain.disconnect();
+						if (audio_voice === voice) {
+							audio_voice = undefined;
+							document.querySelector("#audio_status").textContent =
+								"Press Replay with sound to listen again.";
+						}
+					};
+					audio_voice = voice;
+					for (const animation of artwork.getAnimations()) {
+						animation.currentTime = 0;
+						animation.play();
+					}
+					source.start();
+					document.querySelector("#audio_status").textContent =
+						"Playing C–E–B intro.";
+				} catch (error) {
+					if (request !== playback_request) {
+						return;
+					}
+					stop_sound();
+					document.querySelector("#audio_status").textContent =
+						`Unable to play: ${error.message}`;
+				}
 			}
+
+			function stop_sound() {
+				if (audio_voice) {
+					const voice = audio_voice;
+					audio_voice = undefined;
+					voice.gain.gain.setTargetAtTime(0, audio_context.currentTime, 0.005);
+					voice.source.stop(audio_context.currentTime + 0.04);
+				}
+			}
+
 			function finish_splash() {
-				const artwork = document.querySelector('object').contentDocument;
+				++playback_request;
+				stop_sound();
+				document.querySelector("#audio_status").textContent =
+					"Stopped · press Replay with sound to listen.";
+				const artwork = document.querySelector("object").contentDocument;
 				if (artwork) {
 					for (const animation of artwork.getAnimations()) {
 						animation.finish();
 					}
 				}
 			}
+
 			function skip_with_key(event) {
-				if (event.key === ' ' && event.target.closest?.('button')) {
+				if (event.key === " " && event.target.closest?.("button")) {
 					return;
 				}
-				if (event.key === 'Escape' || event.key === ' ') {
+				if (event.key === "Escape" || event.key === " ") {
 					event.preventDefault();
 					finish_splash();
 				}
 			}
+
 			function prepare_splash(splash) {
 				const artwork = splash.contentDocument;
 				if (artwork) {
-					artwork.addEventListener('pointerdown', finish_splash);
-					artwork.addEventListener('keydown', skip_with_key);
+					artwork.addEventListener("pointerdown", finish_splash);
+					artwork.addEventListener("keydown", skip_with_key);
 				}
 			}
-			document.addEventListener('keydown', skip_with_key);
+			document.addEventListener("keydown", skip_with_key);
 		</script>
 	</body>
 </html>

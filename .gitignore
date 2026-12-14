@@ -16,6 +16,7 @@
 !/splash/*.png
 !/splash/*.json
 !/splash/*.html
+!/splash/intro.wav
 !/splash/frames/*.png
 !/splash/frames/*.json
 !/logos/*.svg

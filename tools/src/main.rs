@@ -7,6 +7,7 @@ use std::path::{Component, Path, PathBuf};
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 type Assets = Vec<(PathBuf, Vec<u8>)>;
+mod audio;
 mod raster;
 
 fn main() -> std::process::ExitCode {
@@ -33,6 +34,16 @@ struct Manifest {
     fallback_size: [u32; 2],
     logos: Vec<String>,
     animations: Vec<Animation>,
+    audio: Option<Audio>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Audio {
+    source: String,
+    duration_ms: u32,
+    sample_rate_hz: u32,
+    channels: u32,
 }
 
 #[derive(Deserialize)]
@@ -140,6 +151,16 @@ fn validate_source(root: &Path) -> Result<Assets> {
     }
     let fallback = read_asset(&root, Path::new(&manifest.fallback))?;
     validate_png(&fallback, manifest.fallback_size)?;
+    if let Some(sound) = &manifest.audio {
+        if sound.duration_ms != audio::DURATION_MS
+            || sound.duration_ms > manifest.duration_ms
+            || sound.sample_rate_hz != audio::SAMPLE_RATE_HZ
+            || sound.channels != 1
+        {
+            return Err("intro audio metadata differs from playback format".into());
+        }
+        audio::validate(&read_asset(&root, Path::new(&sound.source))?)?;
+    }
     validate_png(
         &read_asset(&root, Path::new("logos/avatar.png"))?,
         [512, 512],
@@ -163,6 +184,7 @@ fn validate_source(root: &Path) -> Result<Assets> {
     for name in paths
         .into_iter()
         .chain(manifest.logos.iter().map(String::as_str))
+        .chain(manifest.audio.iter().map(|sound| sound.source.as_str()))
     {
         if !names.insert(name) {
             return Err(format!("duplicate asset path: {name}").into());
@@ -299,7 +321,7 @@ mod tests {
     fn approved_assets_validate() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
         let assets = validate(root).unwrap();
-        assert_eq!(assets.len(), 22);
+        assert_eq!(assets.len(), 23);
         assert!(
             assets
                 .iter()

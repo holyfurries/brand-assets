@@ -1,6 +1,12 @@
 {
     "version": 1,
     "duration_ms": 1500,
+    "audio": {
+        "source": "splash/intro.wav",
+        "duration_ms": 1500,
+        "sample_rate_hz": 48000,
+        "channels": 1
+    },
     "motion_end_ms": 1185,
     "background": "oklch(28.3468% 0.01742 141.66)",
     "view_box": [0, 0, 480, 400],
