@@ -10,6 +10,12 @@ use std::{
     time::Duration,
 };
 
+const FRAME_SIZE: [u32; 2] = [1920, 1600];
+const COLUMNS: u32 = 2;
+const ROWS: u32 = 2;
+const FRAMES_PER_PAGE: u32 = COLUMNS * ROWS;
+const PAGE_SIZE: [u32; 2] = [FRAME_SIZE[0] * COLUMNS, FRAME_SIZE[1] * ROWS];
+
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Frames {
@@ -39,7 +45,7 @@ pub fn bake(root: &Path, output: &Path) -> Result<()> {
         serde_json::from_slice(&read_asset(&root, Path::new("splash/manifest.json"))?)?;
     let frame_count = (manifest.motion_end_ms * 60).div_ceil(1000) + 1;
     let settings = serde_json::json!({
-        "frame_size": [480, 400], "fps": 60, "columns": 4, "rows": 2,
+        "frame_size": FRAME_SIZE, "fps": 60, "columns": COLUMNS, "rows": ROWS,
         "frame_count": frame_count, "animation_count": manifest.animations.len(),
     });
     let html = include_str!("raster.html")
@@ -112,7 +118,7 @@ pub fn bake(root: &Path, output: &Path) -> Result<()> {
                 json.chars().take(300).collect::<String>()
             )
         })?;
-        let page_count = frame_count.div_ceil(8) as usize;
+        let page_count = frame_count.div_ceil(FRAMES_PER_PAGE) as usize;
         if rendered.pages.len() != page_count {
             return Err("Unexpected rendered page count".into());
         }
@@ -121,16 +127,16 @@ pub fn bake(root: &Path, output: &Path) -> Result<()> {
             source_sha256: format!("{:x}", Sha256::digest(&source)),
             duration_ms: manifest.duration_ms,
             fps: 60,
-            frame_size: [480, 400],
+            frame_size: FRAME_SIZE,
             frame_count,
-            columns: 4,
-            rows: 2,
+            columns: COLUMNS,
+            rows: ROWS,
             background_rgba: rendered.background_rgba,
             pages: Vec::with_capacity(page_count),
         };
         for (index, page) in rendered.pages.iter().enumerate() {
             let bytes = base64::engine::general_purpose::STANDARD.decode(page)?;
-            validate_png(&bytes, [1920, 800])?;
+            validate_png(&bytes, PAGE_SIZE)?;
             let name = format!("atlas-{index:03}.png");
             fs::write(output.join(&name), bytes)?;
             frames.pages.push(format!("splash/frames/{name}"));
@@ -162,13 +168,13 @@ pub fn validate(root: &Path) -> Result<Assets> {
     }
     if frames.version != 1
         || frames.fps != 60
-        || frames.frame_size != [480, 400]
-        || frames.columns != 4
-        || frames.rows != 2
+        || frames.frame_size != FRAME_SIZE
+        || frames.columns != COLUMNS
+        || frames.rows != ROWS
         || frames.background_rgba[3] != 255
         || frames.duration_ms != manifest.duration_ms
         || frames.frame_count != (manifest.motion_end_ms * 60).div_ceil(1000) + 1
-        || frames.pages.len() != frames.frame_count.div_ceil(8) as usize
+        || frames.pages.len() != frames.frame_count.div_ceil(FRAMES_PER_PAGE) as usize
     {
         return Err("Invalid baked frame metadata".into());
     }
@@ -178,7 +184,7 @@ pub fn validate(root: &Path) -> Result<Assets> {
             return Err("Invalid atlas path".into());
         }
         let bytes = read_asset(&root, Path::new(page))?;
-        validate_png(&bytes, [1920, 800])?;
+        validate_png(&bytes, PAGE_SIZE)?;
         assets.push((page.into(), bytes));
     }
     Ok(assets)
@@ -192,9 +198,10 @@ mod tests {
     fn shared_pages_cover_motion_and_leave_a_final_hold() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
         let assets = validate(root).unwrap();
-        assert_eq!(assets.len(), 11);
+        assert_eq!(assets.len(), 20);
         let frames: Frames = serde_json::from_slice(&assets[0].1).unwrap();
         assert_eq!(frames.frame_count, 73);
+        assert_eq!(frames.frame_size, FRAME_SIZE);
         assert_eq!(frames.background_rgba, [37, 44, 36, 255]);
         assert!(frames.frame_count * 1000 / frames.fps < frames.duration_ms);
     }

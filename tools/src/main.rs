@@ -321,7 +321,7 @@ mod tests {
     fn approved_assets_validate() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
         let assets = validate(root).unwrap();
-        assert_eq!(assets.len(), 23);
+        assert_eq!(assets.len(), 32);
         assert!(
             assets
                 .iter()

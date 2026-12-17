@@ -4,11 +4,11 @@
   "duration_ms": 1500,
   "fps": 60,
   "frame_size": [
-    480,
-    400
+    1920,
+    1600
   ],
   "frame_count": 73,
-  "columns": 4,
+  "columns": 2,
   "rows": 2,
   "background_rgba": [
     37,
@@ -26,6 +26,15 @@
     "splash/frames/atlas-006.png",
     "splash/frames/atlas-007.png",
     "splash/frames/atlas-008.png",
-    "splash/frames/atlas-009.png"
+    "splash/frames/atlas-009.png",
+    "splash/frames/atlas-010.png",
+    "splash/frames/atlas-011.png",
+    "splash/frames/atlas-012.png",
+    "splash/frames/atlas-013.png",
+    "splash/frames/atlas-014.png",
+    "splash/frames/atlas-015.png",
+    "splash/frames/atlas-016.png",
+    "splash/frames/atlas-017.png",
+    "splash/frames/atlas-018.png"
   ]
 }
